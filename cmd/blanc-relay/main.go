@@ -39,6 +39,7 @@ type udpPeer struct {
 }
 
 func main() {
+	regionID:=flag.String("region","custom","deployment region label (for example in-mum)")
 	controlAddr:=flag.String("control",":7000","agent control listen address")
 	publicAddr:=flag.String("public",":25565","public Minecraft Java TCP listen address")
 	bedrockAddr:=flag.String("bedrock",":19132","public Minecraft Bedrock UDP listen address; empty disables UDP")
@@ -62,7 +63,7 @@ func main() {
 		go serveBedrockUDP(udpConn,routes,normalizeHost(*bedrockHost))
 		log.Printf("Bedrock UDP listening: %s -> %s",*bedrockAddr,*bedrockHost)
 	}
-	log.Printf("Blanc Relay listening: control=%s Java=%s",*controlAddr,*publicAddr)
+	log.Printf("Blanc Relay listening: region=%s control=%s Java=%s",*regionID,*controlAddr,*publicAddr)
 	for { raw,err:=control.Accept(); if err!=nil {log.Printf("control accept: %v",err); continue}; go handleAgent(raw,tlsConfig,*token,routes) }
 }
 
