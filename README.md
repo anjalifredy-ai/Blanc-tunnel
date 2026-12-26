@@ -113,10 +113,50 @@ A DuckDNS name does not create a relay, open ports, or provide an India region
 by itself. For a custom Java port, the relay's DNS/SRV setup must also support
 that port; the normal Java default port is 25565.
 
+## Minecraft Java LAN world mode
+
+Blanc Agent can listen for the normal Minecraft Java LAN broadcast and use the
+advertised world host/port automatically. This is for a world opened with
+**Open to LAN** in Minecraft Java; it does not create a world or change the
+Minecraft game's LAN setting for you.
+
+Run the agent on the same computer/device as the Minecraft world, or on another
+device on the same Wi-Fi/LAN that can receive the Minecraft LAN multicast
+announcement. Start the world in Minecraft, choose **Open to LAN**, then run:
+
+```sh
+blanc-agent \
+  -lan-discover \
+  -region auto \
+  -hostname blc.duckdns.org \
+  -token "your-long-random-secret"
+```
+
+The agent listens for Minecraft Java's LAN announcement on UDP
+`224.0.2.60:4445`, reads the advertised LAN host and dynamic TCP port, and
+forwards incoming public Java connections to that world. The relay still
+listens publicly on TCP `25565`; friends enter `blc.duckdns.org` in
+Multiplayer. Keep Minecraft and the agent running, and keep the host device on
+the same LAN as the world. If the world is closed and reopened, the next LAN
+announcement updates the destination automatically.
+
+If multicast is blocked by the router, Wi-Fi client isolation, firewall, or
+Android network restrictions, use the manual fallback: read the port shown by
+Minecraft after **Open to LAN** and run the agent with
+`-server HOST_LAN_IP:PORT` instead of `-lan-discover`. For example:
+`-server 192.168.1.20:51234`. The agent must be able to reach that LAN IP.
+The auto-discovery mode currently uses the most recently received LAN world
+announcement; use manual `-server` when several worlds are advertising.
+
+This mode tunnels Java LAN worlds only. It does not install a Fabric mod or
+Paper plugin, and does not make a relay publicly reachable by itself. A
+deployed Blanc relay, valid DNS pointing to that relay, and matching agent
+credentials are still required.
+
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
-- `cmd/blanc-agent`: outbound TLS connection from the device running Minecraft; forwards Java TCP and Bedrock UDP traffic to local servers.
+- `cmd/blanc-agent`: outbound TLS connection from the device running Minecraft; forwards Java TCP and Bedrock UDP traffic to local servers, including automatic Java LAN-world discovery.
 - `cmd/blanc-hostname`: generates an sslip.io hostname from a server label and the relay's public IPv4.
 - `yamux`: multiplexes concurrent player streams over one agent connection.
 
@@ -194,6 +234,7 @@ The installer downloads the latest **published release**; it does not download t
 - [x] Free sslip.io hostname formatter
 - [x] Linux relay/agent and Android ARM64 agent build jobs
 - [x] Verify latest Go CI build and Android ARM64 cross-compile in Actions
+- [x] Add Minecraft Java LAN broadcast discovery and dynamic LAN-port forwarding
 - [ ] Test Android agent on a real device
 - [x] Add Mumbai/Hyderabad/Chennai/Singapore/Dubai region catalog and TCP-latency selection
 - [ ] Deploy a public India/Mumbai relay and measure latency
