@@ -18,32 +18,40 @@ func main() {
 	relay := flag.String("relay", "", "relay host:control-port")
 	local := flag.String("server", "127.0.0.1:25565", "local Minecraft Java server")
 	serverName := flag.String("server-name", "", "TLS certificate DNS name (defaults to relay host)")
+	hostname := flag.String("hostname", "", "public Minecraft hostname assigned to this tunnel")
 	token := flag.String("token", "", "shared relay authentication token")
 	flag.Parse()
-	if *relay == "" || *token == "" { log.Fatal("-relay and -token are required") }
+	if *relay == "" || *token == "" || *hostname == "" {
+		log.Fatal("-relay, -hostname and -token are required")
+	}
 	name := *serverName
 	if name == "" { name, _, _ = net.SplitHostPort(*relay) }
 	if name == "" { log.Fatal("could not determine TLS server name; set -server-name") }
 
 	for {
-		if err := connect(*relay, *local, name, *token); err != nil { log.Printf("tunnel disconnected: %v", err) }
-		time.Sleep(3*time.Second)
+		if err := connect(*relay, *local, name, *hostname, *token); err != nil {
+			log.Printf("tunnel disconnected: %v", err)
+		}
+		time.Sleep(3 * time.Second)
 	}
 }
 
-func connect(relay, local, serverName, token string) error {
+func connect(relay, local, serverName, hostname, token string) error {
 	raw, err := net.DialTimeout("tcp", relay, 10*time.Second)
 	if err != nil { return fmt.Errorf("dial relay: %w", err) }
 	conn := tls.Client(raw, &tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12})
 	if err := conn.Handshake(); err != nil { _ = conn.Close(); return fmt.Errorf("TLS: %w", err) }
-	if _, err := fmt.Fprintf(conn, "%s\n", token); err != nil { _ = conn.Close(); return err }
+	if _, err := fmt.Fprintf(conn, "%s\n%s\n", token, strings.TrimSpace(hostname)); err != nil {
+		_ = conn.Close()
+		return err
+	}
 	line, err := bufio.NewReader(conn).ReadString('\n')
 	if err != nil { _ = conn.Close(); return err }
-	if strings.TrimSpace(line) != "OK" { _ = conn.Close(); return fmt.Errorf("relay rejected authentication") }
+	if strings.TrimSpace(line) != "OK" { _ = conn.Close(); return fmt.Errorf("relay rejected authentication or hostname") }
 
 	session, err := yamux.Client(conn, nil)
 	if err != nil { _ = conn.Close(); return fmt.Errorf("start multiplexing: %w", err) }
-	log.Printf("connected to Blanc Relay; forwarding to %s", local)
+	log.Printf("connected: %s -> %s via Blanc Relay", hostname, local)
 	for {
 		stream, err := session.Accept()
 		if err != nil { return fmt.Errorf("relay session: %w", err) }
