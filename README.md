@@ -1,63 +1,75 @@
 # Blanc Tunnel
 
-Blanc Tunnel is a self-hostable reverse-tunnel project for exposing a Minecraft server running on a user's own device.
+Blanc Tunnel is a reverse tunnel for Minecraft servers that continue running on the user's own device. The relay carries network traffic only; it does not host the Minecraft world or allocate game-server RAM.
 
-## Important infrastructure reality
+## Infrastructure truth
 
-The Minecraft server stays on the user's device; Blanc does not allocate game-server RAM or move the world to a cloud host. However, a public hostname reachable from the internet needs a public relay endpoint and DNS. This repository contains the relay and agent software, but **it does not magically provide a free Mumbai relay, domain, or public IP**. A relay must be deployed on an internet-reachable machine in the desired region. Until one exists, public joining is not available.
+A public hostname needs DNS and an internet-reachable relay endpoint. This repository supplies relay and agent software; it does **not** provide a free public IP, domain, or Mumbai relay machine. A relay must be deployed in the target region before public joining works. No India latency or free hostname is claimed until those services are deployed and measured.
 
-The first implementation targets Minecraft Java Edition over TCP. Bedrock requires UDP forwarding and is not implemented yet.
+## Current transports
+
+- **Java Edition:** TCP, routed by hostname from the Minecraft handshake.
+- **Bedrock Edition:** UDP, using framed datagrams over the authenticated agent tunnel. The relay's Bedrock UDP listener is mapped to one configured hostname (`-bedrock-hostname`) per relay endpoint. For multiple Bedrock servers, deploy separate relay UDP endpoints/ports and map each to a distinct hostname/agent.
 
 ## Components
 
-- `cmd/blanc-relay`: public TCP listener + authenticated agent control connection.
-- `cmd/blanc-agent`: outbound connection from the home device to the relay; forwards player streams to the local Minecraft server.
-- `yamux`: multiplexes multiple player connections over one agent connection.
+- `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
+- `cmd/blanc-agent`: outbound TLS connection from the device running Minecraft; forwards Java TCP and Bedrock UDP traffic to local servers.
+- `yamux`: multiplexes concurrent player streams over one agent connection.
 
-## Build
+## Build and test
 
 Requires Go 1.22+.
 
 ```sh
-go test ./...
+go mod tidy
+go test -race ./...
+go vet ./...
 go build ./cmd/blanc-relay
 go build ./cmd/blanc-agent
 ```
 
-## Run a relay
+## Relay
 
-The relay requires a public machine, a DNS record pointing at it, and a TLS certificate:
+The relay needs a public machine, DNS records pointing to its public IP, and a TLS certificate for the control hostname.
 
 ```sh
 go run ./cmd/blanc-relay \
   -control :7000 -public :25565 \
-  -token "replace-with-a-long-random-secret" \
+  -bedrock :19132 -bedrock-hostname bedrock.example.net \
+  -token "use-a-long-random-secret" \
   -tls-cert fullchain.pem -tls-key privkey.pem
 ```
 
-Point a hostname's A/AAAA record at the relay's public IP. Configure the hostname to use the public Minecraft port (default 25565).
+For Java, point each hostname's A/AAAA record at the relay IP and allow TCP port 25565. For Bedrock, point the Bedrock hostname at the same relay IP and allow UDP port 19132.
 
-## Run the agent on the device hosting Minecraft
+## Agent on the device hosting Minecraft
 
 ```sh
 go run ./cmd/blanc-agent \
   -relay relay.example.net:7000 \
   -server 127.0.0.1:25565 \
+  -bedrock-server 127.0.0.1:19132 \
+  -hostname java.example.net \
   -server-name relay.example.net \
-  -token "replace-with-the-same-secret"
+  -token "use-the-same-long-random-secret"
 ```
 
-The agent makes an outbound TLS connection, so the Minecraft host does not need inbound port forwarding. The relay must be reachable on its control port and public Minecraft port.
+The agent makes an outbound TLS connection, so the home network does not need inbound port forwarding. Java and Bedrock local servers must already be running on the device. The public relay must be deployed and reachable.
 
-## Current status
+## Status
 
-- [x] Initial Java TCP relay/agent architecture
+- [x] Java TCP reverse tunnel
+- [x] Java handshake hostname routing
 - [x] TLS control channel and shared-token authentication
-- [x] Multiple player connections multiplexed over one agent session
-- [ ] Android/Termux packaging and lifecycle management
+- [x] Multiplexed concurrent player streams
+- [x] Automatic agent reconnect
+- [x] Bedrock UDP datagram forwarding over the tunnel
+- [x] Linux and Android ARM64 build jobs configured in GitHub Actions
+- [ ] Verify Android binary on a real Android/Termux device
 - [ ] Free hostname allocation and DNS automation
-- [ ] India/Mumbai relay deployment and latency testing
-- [ ] Bedrock UDP transport
-- [ ] Dashboard, quotas, abuse controls, and monitoring
+- [ ] India/Mumbai relay deployment and latency measurements
+- [ ] Multi-tenant credentials, quotas, abuse protection and operations dashboard
+- [ ] End-to-end Java and Bedrock gameplay tests through a deployed public relay
 
-No India-region latency or free public hostname is claimed until the corresponding infrastructure and DNS are actually deployed.
+GitHub Actions runners are temporary build machines, not persistent public relays. Until a relay and DNS are deployed, no joinable public hostname is available.
