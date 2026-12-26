@@ -3,13 +3,16 @@
   "id": "blanc_lan",
   "version": "${version}",
   "name": "Blanc LAN",
-  "description": "One-command LAN publishing for Blanc Tunnel on Minecraft Java 1.21.11.",
+  "description": "In-game LAN control panel for Blanc Tunnel on Minecraft Java 1.21.11.",
   "authors": ["Blanc"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": ["io.blanc.lan.BlancLanClient"]
   },
+  "mixins": [
+    "blanc_lan.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "1.21.11",
