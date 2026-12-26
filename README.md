@@ -67,6 +67,30 @@ go run ./cmd/blanc-agent \
 
 The agent makes an outbound TLS connection, so the home network does not need inbound port forwarding. Java and Bedrock local servers must already be running on the device. The public relay must be deployed and reachable. Replace example domains and IPs with the deployed relay's values.
 
+
+## Android / Termux agent install
+
+A tagged GitHub Release publishes a native Android ARM64 agent binary. After the first release exists, install it inside Termux:
+
+```sh
+pkg update
+pkg install curl
+curl -fsSL https://raw.githubusercontent.com/anjalifredy-ai/Blanc-tunnel/main/install-termux.sh | bash
+```
+
+Then configure the agent with the relay address, assigned hostname, and shared token:
+
+```sh
+blanc-agent \
+  -relay relay.example.net:7000 \
+  -server 127.0.0.1:25565 \
+  -hostname survival.RELAY_PUBLIC_IP.sslip.io \
+  -server-name relay.example.net \
+  -token "your-long-random-secret"
+```
+
+The installer downloads the latest **published release**; it does not download temporary Actions artifacts. A release is published when a version tag such as `v0.1.0` is pushed. The agent is a command-line binary for Termux, not an APK. Keep Termux running while the tunnel is needed.
+
 ## Status
 
 - [x] Java TCP reverse tunnel
@@ -77,9 +101,10 @@ The agent makes an outbound TLS connection, so the home network does not need in
 - [x] Bedrock UDP datagram forwarding over the tunnel
 - [x] Free sslip.io hostname formatter
 - [x] Linux relay/agent and Android ARM64 agent build jobs
-- [ ] Verify latest code and Android binary in Actions
+- [x] Verify latest Go CI build and Android ARM64 cross-compile in Actions
 - [ ] Test Android agent on a real device
 - [ ] Deploy a public India/Mumbai relay and measure latency
+- [x] Add free sslip.io hostname formatting utility
 - [ ] Automate hostname allocation and per-tunnel credentials
 - [ ] End-to-end Java and Bedrock gameplay tests through a deployed relay
 
