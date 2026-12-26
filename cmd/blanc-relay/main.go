@@ -161,7 +161,7 @@ func readControlLine(conn net.Conn,limit int)(string,error) {
 }
 
 func validHostname(host string) bool {
-	if len(host)<1 || len(host)>253 { return false }
+	if len(host)<3 || len(host)>253 || !strings.Contains(host,".") { return false }
 	for _,label:=range strings.Split(host,".") {
 		if len(label)<1 || len(label)>63 || label[0]=='-' || label[len(label)-1]=='-' { return false }
 		for _,c:=range label { if !(c>='a' && c<='z') && !(c>='0' && c<='9') && c!='-' { return false } }
