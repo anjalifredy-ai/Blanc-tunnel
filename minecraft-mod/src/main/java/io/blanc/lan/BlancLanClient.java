@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -40,7 +41,7 @@ public final class BlancLanClient implements ClientModInitializer {
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof GameMenuScreen && client.getServer() != null) {
-                screen.addDrawableChild(ButtonWidget.builder(Text.literal("Blanc LAN"), button ->
+                Screens.getButtons(screen).add(ButtonWidget.builder(Text.literal("Blanc LAN"), button ->
                     client.setScreen(new BlancLanScreen(screen)))
                     .dimensions(screen.width / 2 - 100, screen.height - 28, 200, 20)
                     .build());
