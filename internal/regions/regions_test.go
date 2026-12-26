@@ -1,6 +1,7 @@
 package regions
 
 import (
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -31,5 +32,48 @@ func TestSelectRejectsUnknownRegion(t *testing.T) {
 	_, err := Select("eu-lon", nil, time.Second)
 	if err == nil || !strings.Contains(err.Error(), "eu-lon") {
 		t.Fatalf("expected unknown-region error, got %v", err)
+	}
+}
+
+func TestSelectAutoChoosesReachableEndpoint(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	candidates := []Region{
+		{ID: "in-mum", Name: "Mumbai", Endpoint: "127.0.0.1:1", Priority: 1},
+		{ID: "in-hyd", Name: "Hyderabad", Endpoint: listener.Addr().String(), Priority: 2},
+	}
+	got, err := Select("auto", candidates, 200*time.Millisecond)
+	if err != nil {
+		t.Fatalf("Select returned error: %v", err)
+	}
+	if got.ID != "in-hyd" {
+		t.Fatalf("selected %q, want reachable region in-hyd", got.ID)
+	}
+	if got.Latency <= 0 {
+		t.Fatalf("expected measured TCP latency, got %s", got.Latency)
+	}
+}
+
+func TestSelectForcedRegionUsesRequestedEndpoint(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	candidates := []Region{
+		{ID: "in-mum", Endpoint: "127.0.0.1:1"},
+		{ID: "in-hyd", Endpoint: listener.Addr().String()},
+	}
+	got, err := Select("in-hyd", candidates, 200*time.Millisecond)
+	if err != nil {
+		t.Fatalf("Select returned error: %v", err)
+	}
+	if got.ID != "in-hyd" {
+		t.Fatalf("selected %q, want in-hyd", got.ID)
 	}
 }
