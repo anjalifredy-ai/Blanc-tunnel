@@ -21,6 +21,29 @@ Example output: `survival.203.0.113.7.sslip.io`. Replace the example address wit
 - **Java Edition:** TCP, routed by hostname from the Minecraft handshake.
 - **Bedrock Edition:** UDP, using framed datagrams over the authenticated agent tunnel. The relay's Bedrock UDP listener is mapped to one configured hostname (`-bedrock-hostname`) per relay UDP endpoint.
 
+## Free branded subdomain (DuckDNS)
+
+Blanc can update a free DuckDNS subdomain so players get a stable name such as
+`blanc-survival.duckdns.org` instead of an IP-encoded wildcard name. DuckDNS
+requires a free account and one-time subdomain selection by the owner. The
+subdomain is provided by DuckDNS, not owned by Blanc.
+
+1. Create a free subdomain at https://www.duckdns.org/ (for example, `blanc-survival`).
+2. Keep the DuckDNS token private. Set it on the relay host as
+   `BLANC_DUCKDNS_TOKEN`.
+3. Update the record to the relay's public IPv4:
+
+```sh
+BLANC_DUCKDNS_TOKEN="your-duckdns-token" \
+  go run ./cmd/blanc-hostname -provider duckdns -domain blanc-survival
+```
+
+Or pass `-ip PUBLIC_IPV4` if automatic public-IP detection is not suitable.
+The command prints `blanc-survival.duckdns.org` only after DuckDNS confirms
+the update. The record must point to the **relay**, not the Minecraft device.
+For a production service, run the updater on relay startup and whenever its
+public IP changes. DNS alone does not create a relay or open Minecraft ports.
+
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
