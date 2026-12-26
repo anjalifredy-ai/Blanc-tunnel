@@ -68,13 +68,18 @@ Then start the agent with automatic selection:
 blanc-agent -region auto -hostname survival.example.net -token "your-token"
 ```
 
-The agent probes configured endpoints in parallel and selects the one with the
-lowest TCP connection time. In `auto` mode it repeats this selection after every
-disconnect, so a newly available/healthier configured region can be selected on
-reconnect. To force Mumbai, use `-region in-mum`; other IDs are `in-hyd`,
+The agent probes configured endpoints in parallel, ranks every reachable relay
+by TCP connection time, and tries them in that order. If the fastest endpoint
+accepts TCP but fails TLS, authentication, or tunnel setup, the agent falls
+through to the next reachable region. In `auto` mode it repeats probing and
+ranking after disconnect, so newly available/healthier regions are considered
+on reconnect. A region is considered active only after the tunnel's authenticated
+yamux session is established; a successful TCP probe alone is not an active tunnel. To force Mumbai, use `-region in-mum`; other IDs are `in-hyd`,
 `in-maa`, `sg-sin`, and `ae-dxb`. The `-relay host:port` option continues to
 work as a fixed direct override. Run `blanc-agent -list-regions` to inspect the
-catalog and which endpoints are configured. The probe measures TCP reachability
+catalog and which endpoints are configured. The command reports configuration,
+not which relay is currently connected; the agent log line `connected:` plus
+the preceding `trying relay region=` line identifies the active region. The probe measures TCP reachability
 and connection time only, not in-game ping or TLS/authentication health; actual
 player latency also depends on ISP routes and the host device's connection.
 
