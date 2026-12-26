@@ -16,7 +16,7 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 API="https://api.github.com/repos/${REPO}/releases/latest"
-URL="$(curl -fsSL "$API" | grep -oE '"browser_download_url":[[:space:]]*"[^"]*'"${ASSET}"'"' | head -n 1 | cut -d '"' -f 4)"
+URL="$(curl -fsSL "$API" | { grep -oE '"browser_download_url":[[:space:]]*"[^"]*'"${ASSET}"'"' || true; } | head -n 1 | cut -d '"' -f 4)"
 
 if [ -z "$URL" ]; then
   echo "No published release asset found."
