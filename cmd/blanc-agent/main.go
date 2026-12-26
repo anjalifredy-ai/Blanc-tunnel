@@ -54,43 +54,50 @@ func main() {
 	}
 
 	for {
-		relayAddr, selectedRegion, tlsName, err := resolveRelay(*relay, *regionID, *serverName, *probeTimeout)
+		targets, err := resolveRelays(*relay, *regionID, *serverName, *probeTimeout)
 		if err != nil {
 			log.Printf("region selection failed: %v; retrying in 5s", err)
 			time.Sleep(5 * time.Second)
 			continue
 		}
-		log.Printf("Blanc agent starting: region=%s relay=%s tls_server_name=%s", selectedRegion, relayAddr, tlsName)
-		if err := connect(relayAddr, *local, *bedrockLocal, tlsName, *hostname, *token); err != nil {
-			log.Printf("tunnel disconnected: %v", err)
+		for _, target := range targets {
+			log.Printf("trying relay region=%s relay=%s tcp_probe=%s", target.region, target.address, target.latency.Round(time.Millisecond))
+			if err := connect(target.address, *local, *bedrockLocal, target.tlsName, *hostname, *token); err != nil {
+				log.Printf("relay %s failed: %v", target.region, err)
+			}
+			if len(targets) > 1 { time.Sleep(300 * time.Millisecond) }
 		}
 		time.Sleep(3 * time.Second)
 	}
 }
 
+type relayTarget struct { region, address, tlsName string; latency time.Duration }
 
-func resolveRelay(relayOverride, regionID, serverNameOverride string, probeTimeout time.Duration) (string, string, string, error) {
-	relayAddr := strings.TrimSpace(relayOverride)
-	selectedRegion := "custom"
-	if relayAddr == "" {
-		selected, err := regions.Select(regionID, regions.Configured(nil), probeTimeout)
-		if err != nil {
-			return "", "", "", err
+func resolveRelays(relayOverride, regionID, serverNameOverride string, probeTimeout time.Duration) ([]relayTarget, error) {
+	if strings.TrimSpace(relayOverride) != "" {
+		address := strings.TrimSpace(relayOverride)
+		tlsName := strings.TrimSpace(serverNameOverride)
+		if tlsName == "" {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil || host == "" { return nil, fmt.Errorf("invalid relay address %q; use host:port or set -server-name", address) }
+			tlsName = host
 		}
-		relayAddr = selected.Endpoint
-		selectedRegion = selected.ID
-		log.Printf("selected relay region=%s name=%q tcp_probe=%s", selected.ID, selected.Name, selected.Latency.Round(time.Millisecond))
+		return []relayTarget{{region:"custom", address:address, tlsName:tlsName}}, nil
 	}
-
-	tlsName := strings.TrimSpace(serverNameOverride)
-	if tlsName == "" {
-		host, _, err := net.SplitHostPort(relayAddr)
-		if err != nil || host == "" {
-			return "", "", "", fmt.Errorf("invalid relay address %q; use host:port or set -server-name", relayAddr)
+	ranked, err := regions.Rank(regionID, regions.Configured(nil), probeTimeout)
+	if err != nil { return nil, err }
+	targets := make([]relayTarget, 0, len(ranked))
+	for _, selected := range ranked {
+		tlsName := strings.TrimSpace(serverNameOverride)
+		if tlsName == "" {
+			host, _, splitErr := net.SplitHostPort(selected.Endpoint)
+			if splitErr != nil || host == "" { log.Printf("skipping invalid endpoint for %s: %q", selected.ID, selected.Endpoint); continue }
+			tlsName = host
 		}
-		tlsName = host
+		targets = append(targets, relayTarget{region:selected.ID, address:selected.Endpoint, tlsName:tlsName, latency:selected.Latency})
 	}
-	return relayAddr, selectedRegion, tlsName, nil
+	if len(targets)==0 { return nil, fmt.Errorf("no valid configured relay endpoints") }
+	return targets,nil
 }
 
 func connect(relay, local, bedrockLocal, serverName, hostname, token string) error {
