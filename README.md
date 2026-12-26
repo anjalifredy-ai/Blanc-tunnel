@@ -179,3 +179,23 @@ The installer downloads the latest **published release**; it does not download t
 - [ ] End-to-end Java and Bedrock gameplay tests through a deployed relay
 
 GitHub Actions runners are temporary build machines, not persistent public relays. Until a public relay is deployed, no joinable public hostname is available.
+
+### Check live region reachability
+
+After configuring one or more `BLANC_RELAY_*` endpoints, run:
+
+```sh
+blanc-agent -list-regions
+blanc-agent -check-regions
+```
+
+`-check-regions` probes configured endpoints and prints reachable relays
+ordered by TCP connect time. The first row (`*`) is the current best TCP
+candidate, not proof of a healthy Minecraft tunnel. The authenticated TLS and
+yamux connection is validated when the agent actually connects.
+
+**India primary target:** `in-mum` (Mumbai). This is the default India
+preference for central India, not a live endpoint. No Mumbai relay is bundled
+or publicly deployed by this repository. Set `BLANC_RELAY_IN_MUM=host:port`
+only after a real Blanc relay has been deployed there. Never point this variable
+at an unrelated TCP service.
