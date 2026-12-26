@@ -48,3 +48,12 @@ func TestNormalizeHost(t *testing.T) {
 		t.Fatalf("normalizeHost with Forge suffix = %q", got)
 	}
 }
+
+func TestValidHostname(t *testing.T) {
+	for _,host:=range []string{"play.blanc.example","a1.example-2.net"} {
+		if !validHostname(host) { t.Errorf("valid hostname rejected: %q",host) }
+	}
+	for _,host:=range []string{"","-bad.example","bad-.example","bad..example","bad_name.example","bad:25565","a"} {
+		if validHostname(host) { t.Errorf("invalid hostname accepted: %q",host) }
+	}
+}
