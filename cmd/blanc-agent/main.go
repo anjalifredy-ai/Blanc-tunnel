@@ -31,22 +31,6 @@ func main() {
 	listRegions := flag.Bool("list-regions", false, "list supported regions and configured endpoints, then exit")
 	flag.Parse()
 
-	if *token == "" || *hostname == "" {
-		log.Fatal("-token and -hostname are required")
-	}
-	selectedRegion := "custom"
-	if *relay == "" {
-		candidates := regions.Configured(nil)
-		selected, err := regions.Select(*regionID, candidates, *probeTimeout)
-		if err != nil {
-			log.Fatal(err)
-		}
-		*relay = selected.Endpoint
-		selectedRegion = selected.ID
-		log.Printf("selected relay region=%s name=%q tcp_probe=%s endpoint=%s", selected.ID, selected.Name, selected.Latency.Round(time.Millisecond), selected.Endpoint)
-	} else if *regionID != "" && *regionID != "auto" {
-		selectedRegion = *regionID
-	}
 	if *listRegions {
 		for _, item := range regions.Catalog() {
 			endpoint := ""
@@ -63,6 +47,10 @@ func main() {
 			}
 		}
 		return
+	}
+
+	if *token == "" || *hostname == "" {
+		log.Fatal("-token and -hostname are required")
 	}
 
 	for {
