@@ -18,7 +18,7 @@ func main() {
 	ip := flag.String("ip", "", "public IPv4 address of the Blanc relay")
 	zone := flag.String("zone", "sslip.io", "wildcard DNS zone (default: sslip.io)")
 	provider := flag.String("provider", "sslip", "DNS provider: sslip or duckdns")
-	domain := flag.String("domain", "", "DuckDNS subdomain, e.g. blanc-survival.duckdns.org")
+	domain := flag.String("domain", "blc", "short DuckDNS subdomain (default suggestion: blc.duckdns.org)")
 	token := flag.String("token", "", "DuckDNS token (prefer BLANC_DUCKDNS_TOKEN environment variable)")
 	flag.Parse()
 
