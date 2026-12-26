@@ -1,3 +1,18 @@
-pluginManagement { repositories { maven { url = 'https://maven.fabricmc.net/' }; gradlePluginPortal() } }
-dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { maven { url = 'https://maven.fabricmc.net/' }; mavenCentral() } }
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    // Fabric Loom injects a local remapped-mod repository at project level.
+    // PREFER_SETTINGS rejects that repository and prevents Loom from applying.
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+    }
+}
+
 rootProject.name = 'blanc-lan-mod'
