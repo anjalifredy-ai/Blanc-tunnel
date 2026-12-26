@@ -1,0 +1,33 @@
+name: Blanc Tunnel Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+      - name: Test
+        run: go test -race ./...
+      - name: Build release binaries
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/blanc-relay-linux-amd64 ./cmd/blanc-relay
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/blanc-agent-linux-amd64 ./cmd/blanc-agent
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/blanc-hostname-linux-amd64 ./cmd/blanc-hostname
+          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -o dist/blanc-agent-android-arm64 ./cmd/blanc-agent
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
