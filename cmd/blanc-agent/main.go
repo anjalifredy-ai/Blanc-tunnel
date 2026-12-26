@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anjalifredy-ai/Blanc-tunnel/internal/landiscovery"
 	"github.com/anjalifredy-ai/Blanc-tunnel/internal/regions"
 	"github.com/hashicorp/yamux"
 )
@@ -30,6 +31,7 @@ func main() {
 	probeTimeout := flag.Duration("probe-timeout", 1500*time.Millisecond, "TCP timeout for region latency probes")
 	listRegions := flag.Bool("list-regions", false, "list supported regions and configured endpoints, then exit")
 	checkRegions := flag.Bool("check-regions", false, "probe configured regions and print reachable relays by TCP latency, then exit")
+	lanDiscover := flag.Bool("lan-discover", false, "auto-discover a Minecraft Java LAN world and forward its advertised TCP port")
 	flag.Parse()
 
 	if *listRegions {
@@ -68,6 +70,15 @@ func main() {
 		log.Fatal("-token and -hostname are required")
 	}
 
+	var lan *landiscovery.Discovery
+	if *lanDiscover {
+		var err error
+		lan, err = landiscovery.Start()
+		if err != nil { log.Fatalf("start LAN world discovery: %v", err) }
+		defer lan.Close()
+		log.Printf("LAN discovery active: waiting for Minecraft Java LAN announcements on UDP 224.0.2.60:4445")
+	}
+
 	for {
 		targets, err := resolveRelays(*relay, *regionID, *serverName, *probeTimeout)
 		if err != nil {
@@ -77,7 +88,7 @@ func main() {
 		}
 		for _, target := range targets {
 			log.Printf("trying relay region=%s relay=%s tcp_probe=%s", target.region, target.address, target.latency.Round(time.Millisecond))
-			if err := connect(target.address, *local, *bedrockLocal, target.tlsName, *hostname, *token); err != nil {
+			if err := connect(target.address, *local, *bedrockLocal, target.tlsName, *hostname, *token, lan); err != nil {
 				log.Printf("relay %s failed: %v", target.region, err)
 			}
 			if len(targets) > 1 { time.Sleep(300 * time.Millisecond) }
@@ -115,7 +126,7 @@ func resolveRelays(relayOverride, regionID, serverNameOverride string, probeTime
 	return targets,nil
 }
 
-func connect(relay, local, bedrockLocal, serverName, hostname, token string) error {
+func connect(relay, local, bedrockLocal, serverName, hostname, token string, lan *landiscovery.Discovery) error {
 	raw, err := net.DialTimeout("tcp", relay, 10*time.Second)
 	if err != nil {
 		return fmt.Errorf("dial relay: %w", err)
@@ -149,11 +160,11 @@ func connect(relay, local, bedrockLocal, serverName, hostname, token string) err
 		if err != nil {
 			return fmt.Errorf("relay session: %w", err)
 		}
-		go proxyStream(stream, local, bedrockLocal)
+		go proxyStream(stream, local, bedrockLocal, lan)
 	}
 }
 
-func proxyStream(stream net.Conn, javaLocal, bedrockLocal string) {
+func proxyStream(stream net.Conn, javaLocal, bedrockLocal string, lan *landiscovery.Discovery) {
 	defer stream.Close()
 	prefix := make([]byte, len(udpMagic))
 	if _, err := io.ReadFull(stream, prefix); err != nil {
@@ -162,6 +173,11 @@ func proxyStream(stream net.Conn, javaLocal, bedrockLocal string) {
 	if string(prefix) == udpMagic {
 		proxyBedrockStream(stream, bedrockLocal)
 		return
+	}
+	if lan != nil {
+		var ok bool
+		javaLocal, ok = lan.Current()
+		if !ok { log.Printf("no active Minecraft LAN world advertisement; open the world to LAN first"); return }
 	}
 	target, err := net.DialTimeout("tcp", javaLocal, 5*time.Second)
 	if err != nil {
