@@ -44,6 +44,44 @@ the update. The record must point to the **relay**, not the Minecraft device.
 For a production service, run the updater on relay startup and whenever its
 public IP changes. DNS alone does not create a relay or open Minecraft ports.
 
+## Relay regions and low-latency selection
+
+The agent supports a region catalog and automatic TCP-latency selection. India is
+the preferred deployment area: Mumbai first, then Hyderabad and Chennai; Singapore
+and Dubai are fallback locations. **A region appears in selection only after its
+relay endpoint is configured and reachable.** The repository does not secretly
+create or host these endpoints.
+
+Configure the relay control endpoints on the Minecraft host (use the actual
+public DNS names and control port of deployed Blanc relays):
+
+```sh
+export BLANC_RELAY_IN_MUM="mum-relay.example.net:7000"
+export BLANC_RELAY_IN_HYD="hyd-relay.example.net:7000"
+export BLANC_RELAY_IN_MAA="maa-relay.example.net:7000"
+export BLANC_RELAY_SG_SIN="sin-relay.example.net:7000"
+```
+
+Then start the agent with automatic selection:
+
+```sh
+blanc-agent -region auto -hostname survival.example.net -token "your-token"
+```
+
+The agent probes configured endpoints in parallel and selects the one with the
+lowest TCP connection time. To force Mumbai, use `-region in-mum`; other IDs are
+`in-hyd`, `in-maa`, `sg-sin`, and `ae-dxb`. The `-relay host:port` option
+continues to work as a direct override. The probe measures reachability/handshake
+path to the relay TCP port, not in-game ping; actual player latency also depends
+on the players' ISP routes and the host device's connection.
+
+A relay deployment should be started with its matching label, for example
+`blanc-relay -region in-mum ...`. This label is for operations/logging; it does
+not make a machine physically reside in Mumbai. Only deploy a region when the
+machine is actually located there. For Jabalpur and much of central India, Mumbai
+is the initial target; compare Hyderabad/Chennai using real route measurements
+before changing the default.
+
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
@@ -126,6 +164,7 @@ The installer downloads the latest **published release**; it does not download t
 - [x] Linux relay/agent and Android ARM64 agent build jobs
 - [x] Verify latest Go CI build and Android ARM64 cross-compile in Actions
 - [ ] Test Android agent on a real device
+- [x] Add Mumbai/Hyderabad/Chennai/Singapore/Dubai region catalog and TCP-latency selection
 - [ ] Deploy a public India/Mumbai relay and measure latency
 - [x] Add free sslip.io hostname formatting utility
 - [ ] Automate hostname allocation and per-tunnel credentials
