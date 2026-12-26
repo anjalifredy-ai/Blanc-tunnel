@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"crypto/subtle"
 	"crypto/tls"
 	"flag"
@@ -88,13 +87,12 @@ func handleAgent(raw net.Conn, config *tls.Config, token string, routes *registr
 	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
 	if err := conn.Handshake(); err != nil { log.Printf("TLS handshake: %v", err); return }
 
-	reader := bufio.NewReader(conn)
-	tokenLine, err := reader.ReadString('\n')
+	tokenLine, err := readControlLine(conn, 512)
 	if err != nil || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tokenLine)), []byte(token)) != 1 {
 		_, _ = io.WriteString(conn, "DENIED\n")
 		return
 	}
-	hostLine, err := reader.ReadString('\n')
+	hostLine, err := readControlLine(conn, 256)
 	if err != nil { _, _ = io.WriteString(conn, "DENIED\n"); return }
 	host := normalizeHost(hostLine)
 	if host == "" || len(host) > 253 {
@@ -189,3 +187,14 @@ func decodeVarInt(data []byte) (int, int, error) {
 	return 0, 0, fmt.Errorf("invalid VarInt")
 }
 
+
+func readControlLine(conn net.Conn, limit int) (string, error) {
+	buf := make([]byte, 0, 64)
+	one := []byte{0}
+	for len(buf) < limit {
+		if _, err := io.ReadFull(conn, one); err != nil { return "", err }
+		if one[0] == '\n' { return string(buf), nil }
+		if one[0] != '\r' { buf = append(buf, one[0]) }
+	}
+	return "", fmt.Errorf("control line exceeds %d bytes", limit)
+}
