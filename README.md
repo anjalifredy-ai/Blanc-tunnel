@@ -4,17 +4,28 @@ Blanc Tunnel is a reverse tunnel for Minecraft servers that continue running on 
 
 ## Infrastructure truth
 
-A public hostname needs DNS and an internet-reachable relay endpoint. This repository supplies relay and agent software; it does **not** provide a free public IP, domain, or Mumbai relay machine. A relay must be deployed in the target region before public joining works. No India latency or free hostname is claimed until those services are deployed and measured.
+A public hostname needs DNS and an internet-reachable relay endpoint. This repository supplies relay and agent software; it does **not** provide a free public IP or Mumbai relay machine. A relay must be deployed in the target region before public joining works. No India latency claim is made until a relay is deployed and measured.
+
+## Free hostname generation
+
+The `blanc-hostname` utility formats a hostname using the free wildcard DNS service sslip.io. It does not register a domain or create a relay; the embedded public IPv4 must belong to an internet-reachable Blanc relay.
+
+```sh
+go run ./cmd/blanc-hostname -name survival -ip 203.0.113.7
+```
+
+Example output: `survival.203.0.113.7.sslip.io`. Replace the example address with the real public IPv4 of the deployed relay. sslip.io is an external DNS dependency, not a Blanc-owned domain; availability and DNS behavior depend on that service.
 
 ## Current transports
 
 - **Java Edition:** TCP, routed by hostname from the Minecraft handshake.
-- **Bedrock Edition:** UDP, using framed datagrams over the authenticated agent tunnel. The relay's Bedrock UDP listener is mapped to one configured hostname (`-bedrock-hostname`) per relay endpoint. For multiple Bedrock servers, deploy separate relay UDP endpoints/ports and map each to a distinct hostname/agent.
+- **Bedrock Edition:** UDP, using framed datagrams over the authenticated agent tunnel. The relay's Bedrock UDP listener is mapped to one configured hostname (`-bedrock-hostname`) per relay UDP endpoint.
 
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
 - `cmd/blanc-agent`: outbound TLS connection from the device running Minecraft; forwards Java TCP and Bedrock UDP traffic to local servers.
+- `cmd/blanc-hostname`: generates an sslip.io hostname from a server label and the relay's public IPv4.
 - `yamux`: multiplexes concurrent player streams over one agent connection.
 
 ## Build and test
@@ -27,11 +38,12 @@ go test -race ./...
 go vet ./...
 go build ./cmd/blanc-relay
 go build ./cmd/blanc-agent
+go build ./cmd/blanc-hostname
 ```
 
 ## Relay
 
-The relay needs a public machine, DNS records pointing to its public IP, and a TLS certificate for the control hostname.
+The relay needs an internet-reachable machine, a public IPv4, and a TLS certificate for its control hostname.
 
 ```sh
 go run ./cmd/blanc-relay \
@@ -41,8 +53,6 @@ go run ./cmd/blanc-relay \
   -tls-cert fullchain.pem -tls-key privkey.pem
 ```
 
-For Java, point each hostname's A/AAAA record at the relay IP and allow TCP port 25565. For Bedrock, point the Bedrock hostname at the same relay IP and allow UDP port 19132.
-
 ## Agent on the device hosting Minecraft
 
 ```sh
@@ -50,12 +60,12 @@ go run ./cmd/blanc-agent \
   -relay relay.example.net:7000 \
   -server 127.0.0.1:25565 \
   -bedrock-server 127.0.0.1:19132 \
-  -hostname java.example.net \
+  -hostname survival.203.0.113.7.sslip.io \
   -server-name relay.example.net \
   -token "use-the-same-long-random-secret"
 ```
 
-The agent makes an outbound TLS connection, so the home network does not need inbound port forwarding. Java and Bedrock local servers must already be running on the device. The public relay must be deployed and reachable.
+The agent makes an outbound TLS connection, so the home network does not need inbound port forwarding. Java and Bedrock local servers must already be running on the device. The public relay must be deployed and reachable. Replace example domains and IPs with the deployed relay's values.
 
 ## Status
 
@@ -65,11 +75,12 @@ The agent makes an outbound TLS connection, so the home network does not need in
 - [x] Multiplexed concurrent player streams
 - [x] Automatic agent reconnect
 - [x] Bedrock UDP datagram forwarding over the tunnel
-- [x] Linux and Android ARM64 build jobs configured in GitHub Actions
-- [ ] Verify Android binary on a real Android/Termux device
-- [ ] Free hostname allocation and DNS automation
-- [ ] India/Mumbai relay deployment and latency measurements
-- [ ] Multi-tenant credentials, quotas, abuse protection and operations dashboard
-- [ ] End-to-end Java and Bedrock gameplay tests through a deployed public relay
+- [x] Free sslip.io hostname formatter
+- [x] Linux relay/agent and Android ARM64 agent build jobs
+- [ ] Verify latest code and Android binary in Actions
+- [ ] Test Android agent on a real device
+- [ ] Deploy a public India/Mumbai relay and measure latency
+- [ ] Automate hostname allocation and per-tunnel credentials
+- [ ] End-to-end Java and Bedrock gameplay tests through a deployed relay
 
-GitHub Actions runners are temporary build machines, not persistent public relays. Until a relay and DNS are deployed, no joinable public hostname is available.
+GitHub Actions runners are temporary build machines, not persistent public relays. Until a public relay is deployed, no joinable public hostname is available.
