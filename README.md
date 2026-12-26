@@ -90,6 +90,29 @@ machine is actually located there. For Jabalpur and much of central India, Mumba
 is the initial target; compare Hyderabad/Chennai using real route measurements
 before changing the default.
 
+## Short free Minecraft hostname
+
+Blanc's short DuckDNS name suggestion is **`blc.duckdns.org`**. The hostname
+label is only three characters, making it easy to share and enter in Minecraft
+Java's Multiplayer server address field.
+
+The hostname helper now defaults to the short label `blc`:
+
+```sh
+BLANC_DUCKDNS_TOKEN="your-private-token" \
+  go run ./cmd/blanc-hostname -provider duckdns
+```
+
+This only works after you sign in to DuckDNS and successfully claim the
+`blc` subdomain in your own DuckDNS account. If it is unavailable, choose a
+short alternative such as `blct` or `blanc1` and pass it with
+`-domain blct`. Never share your DuckDNS token in chat or commit it to GitHub.
+
+The hostname must resolve to the **public IP of the deployed Blanc relay**.
+A DuckDNS name does not create a relay, open ports, or provide an India region
+by itself. For a custom Java port, the relay's DNS/SRV setup must also support
+that port; the normal Java default port is 25565.
+
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
