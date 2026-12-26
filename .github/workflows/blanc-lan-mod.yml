@@ -32,10 +32,21 @@ jobs:
       - name: Build Fabric mod
         working-directory: minecraft-mod
         run: gradle clean build
+      - name: Verify runtime mod JAR
+        shell: bash
+        run: |
+          test -f minecraft-mod/build/libs/blanc-lan-1.0.0.jar
+          jar tf minecraft-mod/build/libs/blanc-lan-1.0.0.jar | grep -q 'fabric.mod.json'
+          if jar tf minecraft-mod/build/libs/blanc-lan-1.0.0.jar | grep -q '\.java$'; then
+            echo "Runtime JAR unexpectedly contains source files"
+            exit 1
+          fi
       - name: Upload Minecraft mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: blanc-lan-minecraft-1.21.11
           path: minecraft-mod/build/libs/blanc-lan-*.jar
+          exclude: |
+            **/*-sources.jar
           if-no-files-found: error
           retention-days: 30
