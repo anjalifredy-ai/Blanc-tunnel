@@ -125,10 +125,11 @@ func readBedrockReplies(conn *net.UDPConn,peer *udpPeer,onClose func()) {
 func writeDatagram(w io.Writer,p []byte) error {
 	if len(p)==0 || len(p)>maxDatagram {return fmt.Errorf("invalid UDP datagram length %d",len(p))}
 	var header [2]byte; binary.BigEndian.PutUint16(header[:],uint16(len(p)))
-	if _,err:=w.Write(header[:]); err!=nil {return err}
-	_,err:=w.Write(p); return err
+	if err:=writeAll(w,header[:]); err!=nil {return err}; return writeAll(w,p)
 }
-func writeAll(w io.Writer,p []byte) error { for len(p)>0 { n,err:=w.Write(p); if err!=nil{return err}; if n==0{return io.ErrShortWrite}; p=p[n:] }; return nil }\n\nfunc readDatagram(r io.Reader) ([]byte,error) {
+func writeAll(w io.Writer,p []byte) error { for len(p)>0 { n,err:=w.Write(p); if err!=nil{return err}; if n==0{return io.ErrShortWrite}; p=p[n:] }; return nil }
+
+func readDatagram(r io.Reader) ([]byte,error) {
 	var header [2]byte; if _,err:=io.ReadFull(r,header[:]); err!=nil {return nil,err}
 	n:=int(binary.BigEndian.Uint16(header[:])); if n==0 || n>maxDatagram {return nil,fmt.Errorf("invalid framed UDP length %d",n)}
 	p:=make([]byte,n); _,err:=io.ReadFull(r,p); return p,err
