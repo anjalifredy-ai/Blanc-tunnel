@@ -153,6 +153,33 @@ Paper plugin, and does not make a relay publicly reachable by itself. A
 deployed Blanc relay, valid DNS pointing to that relay, and matching agent
 credentials are still required.
 
+## Blanc LAN Fabric mod (Minecraft Java 1.21.11)
+
+The Fabric client mod adds a **Blanc LAN** button to the single-player pause menu.
+The panel stores these settings in `config/blanc-lan.properties`:
+
+- Online Mode ON/OFF (authentication preference)
+- Maximum player count
+- Allow Commands ON/OFF
+- Relay region: Mumbai, Hyderabad, Chennai, Singapore, or Dubai
+
+Choose the settings and press **Start / Open LAN**. The game chat prints the
+detected LAN IPv4 address and port. Use **Copy LAN IP** in the Blanc LAN panel
+if selecting the chat text is difficult. The copied address is the local
+Wi-Fi/LAN address, not a public internet address.
+
+The selected region is passed to the separate agent as a command-line choice.
+For example, after configuring a real Mumbai relay endpoint, start the agent
+with `blanc-agent -lan-discover -region in-mum ...`. Region selection inside
+the mod does not deploy a relay or make a public hostname reachable by itself.
+The Online Mode option updates the integrated server's online-mode preference;
+Minecraft single-player has special local/offline login behavior, so do not
+treat this toggle as a complete public-server authentication/security boundary.
+
+Install the built JAR in the Fabric `mods` folder together with Fabric API.
+This mod targets Fabric Loader on Minecraft Java 1.21.11; it is not a Forge or
+NeoForge mod.
+
 ## Components
 
 - `cmd/blanc-relay`: TLS-authenticated agent control listener, Java TCP listener, optional Bedrock UDP listener.
