@@ -69,11 +69,14 @@ blanc-agent -region auto -hostname survival.example.net -token "your-token"
 ```
 
 The agent probes configured endpoints in parallel and selects the one with the
-lowest TCP connection time. To force Mumbai, use `-region in-mum`; other IDs are
-`in-hyd`, `in-maa`, `sg-sin`, and `ae-dxb`. The `-relay host:port` option
-continues to work as a direct override. The probe measures reachability/handshake
-path to the relay TCP port, not in-game ping; actual player latency also depends
-on the players' ISP routes and the host device's connection.
+lowest TCP connection time. In `auto` mode it repeats this selection after every
+disconnect, so a newly available/healthier configured region can be selected on
+reconnect. To force Mumbai, use `-region in-mum`; other IDs are `in-hyd`,
+`in-maa`, `sg-sin`, and `ae-dxb`. The `-relay host:port` option continues to
+work as a fixed direct override. Run `blanc-agent -list-regions` to inspect the
+catalog and which endpoints are configured. The probe measures TCP reachability
+and connection time only, not in-game ping or TLS/authentication health; actual
+player latency also depends on ISP routes and the host device's connection.
 
 A relay deployment should be started with its matching label, for example
 `blanc-relay -region in-mum ...`. This label is for operations/logging; it does
