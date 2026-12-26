@@ -30,6 +30,8 @@ jobs:
         run: go build -trimpath -o dist/blanc-relay ./cmd/blanc-relay
       - name: Build agent
         run: go build -trimpath -o dist/blanc-agent ./cmd/blanc-agent
+      - name: Build hostname generator
+        run: go build -trimpath -o dist/blanc-hostname ./cmd/blanc-hostname
       - name: Build Android ARM64 agent
         env:
           GOOS: android
