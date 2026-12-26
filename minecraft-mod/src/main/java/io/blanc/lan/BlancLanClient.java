@@ -1,7 +1,6 @@
 package io.blanc.lan;
 
 import com.mojang.brigadier.Command;
-import io.blanc.lan.mixin.PlayerManagerAccessor;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -68,7 +67,6 @@ public final class BlancLanClient implements ClientModInitializer {
         server.execute(() -> {
             try {
                 PlayerManager manager = server.getPlayerManager();
-                ((PlayerManagerAccessor) manager).blanc$setMaxPlayers(BlancLanSettings.maxPlayers);
                 manager.setCheatsAllowed(BlancLanSettings.commandsAllowed);
                 server.setOnlineMode(BlancLanSettings.onlineMode);
 
