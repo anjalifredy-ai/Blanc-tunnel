@@ -29,6 +29,7 @@ func main() {
 	token := flag.String("token", "", "shared relay authentication token")
 	probeTimeout := flag.Duration("probe-timeout", 1500*time.Millisecond, "TCP timeout for region latency probes")
 	listRegions := flag.Bool("list-regions", false, "list supported regions and configured endpoints, then exit")
+	checkRegions := flag.Bool("check-regions", false, "probe configured regions and print reachable relays by TCP latency, then exit")
 	flag.Parse()
 
 	if *listRegions {
@@ -46,6 +47,20 @@ func main() {
 				log.Printf("%-8s %-24s %s", item.ID, item.Name, endpoint)
 			}
 		}
+		return
+	}
+
+	if *checkRegions {
+		ranked, err := regions.Rank("auto", regions.Configured(nil), *probeTimeout)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for i, item := range ranked {
+			mark := " "
+			if i == 0 { mark = "*" }
+			log.Printf("%s %-8s %-24s %s  TCP %s", mark, item.ID, item.Name, item.Endpoint, item.Latency.Round(time.Millisecond))
+		}
+		log.Printf("TCP reachability only; authenticated Minecraft tunnel health is verified when the agent connects.")
 		return
 	}
 
