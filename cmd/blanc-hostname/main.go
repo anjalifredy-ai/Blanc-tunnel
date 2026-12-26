@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -131,12 +132,13 @@ func updateDuckDNS(domain, token, ip string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("DuckDNS returned HTTP %s", resp.Status)
 	}
-	var result strings.Builder
-	if _, err := fmt.Fscan(resp.Body, &result); err != nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 32))
+	if err != nil {
 		return fmt.Errorf("read DuckDNS response: %w", err)
 	}
-	if strings.TrimSpace(result.String()) != "OK" {
-		return fmt.Errorf("DuckDNS update rejected (response %q); check subdomain and token", strings.TrimSpace(result.String()))
+	result := strings.TrimSpace(string(body))
+	if result != "OK" {
+		return fmt.Errorf("DuckDNS update rejected (response %q); check subdomain and token", result)
 	}
 	return nil
 }
