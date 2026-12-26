@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"crypto/subtle"
 	"crypto/tls"
-	"encoding/binary"
 	"flag"
 	"fmt"
 	"io"
@@ -164,7 +163,6 @@ func readHandshake(r *bufio.Reader) ([]byte, string, error) {
 	offset += n
 	if hostLength < 1 || hostLength > 255 || offset+hostLength > len(payload) { return nil, "", fmt.Errorf("invalid handshake hostname") }
 	host := string(payload[offset:offset+hostLength])
-	if _, _, err := net.SplitHostPort(net.JoinHostPort("x", "1")); err != nil { return nil, "", err }
 	return append(prefix, payload...), normalizeHost(host), nil
 }
 
@@ -191,4 +189,3 @@ func decodeVarInt(data []byte) (int, int, error) {
 	return 0, 0, fmt.Errorf("invalid VarInt")
 }
 
-var _ = binary.MaxVarintLen32
