@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"crypto/tls"
 	"flag"
 	"fmt"
@@ -45,7 +44,7 @@ func connect(relay, local, serverName, hostname, token string) error {
 		_ = conn.Close()
 		return err
 	}
-	line, err := bufio.NewReader(conn).ReadString('\n')
+	line, err := readControlLine(conn, 64)
 	if err != nil { _ = conn.Close(); return err }
 	if strings.TrimSpace(line) != "OK" { _ = conn.Close(); return fmt.Errorf("relay rejected authentication or hostname") }
 
@@ -68,4 +67,15 @@ func proxyStream(stream net.Conn, local string) {
 	go func() { _, _ = io.Copy(target, stream); done <- struct{}{} }()
 	go func() { _, _ = io.Copy(stream, target); done <- struct{}{} }()
 	<-done
+}
+
+func readControlLine(conn net.Conn, limit int) (string, error) {
+	buf := make([]byte, 0, 16)
+	one := []byte{0}
+	for len(buf) < limit {
+		if _, err := io.ReadFull(conn, one); err != nil { return "", err }
+		if one[0] == '\n' { return string(buf), nil }
+		if one[0] != '\r' { buf = append(buf, one[0]) }
+	}
+	return "", fmt.Errorf("control line exceeds %d bytes", limit)
 }
