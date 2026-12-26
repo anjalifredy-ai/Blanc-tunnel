@@ -72,7 +72,7 @@ func handleAgent(raw net.Conn,config *tls.Config,token string,routes *registry) 
 	tokenLine,err:=readControlLine(conn,512)
 	if err!=nil || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tokenLine)),[]byte(token))!=1 {_,_=io.WriteString(conn,"DENIED\n"); return}
 	hostLine,err:=readControlLine(conn,256); if err!=nil {_,_=io.WriteString(conn,"DENIED\n"); return}
-	host:=normalizeHost(hostLine); if host=="" || len(host)>253 {_,_=io.WriteString(conn,"DENIED\n"); return}
+	host:=normalizeHost(hostLine); if !validHostname(host) {_,_=io.WriteString(conn,"DENIED\n"); return}
 	_,_=io.WriteString(conn,"OK\n"); _=conn.SetDeadline(time.Time{})
 	session,err:=yamux.Server(conn,nil); if err!=nil {log.Printf("yamux session for %s: %v",host,err); return}
 	routes.set(host,session); log.Printf("agent registered hostname=%s remote=%s",host,raw.RemoteAddr())
@@ -128,7 +128,7 @@ func writeDatagram(w io.Writer,p []byte) error {
 	if _,err:=w.Write(header[:]); err!=nil {return err}
 	_,err:=w.Write(p); return err
 }
-func readDatagram(r io.Reader) ([]byte,error) {
+func writeAll(w io.Writer,p []byte) error { for len(p)>0 { n,err:=w.Write(p); if err!=nil{return err}; if n==0{return io.ErrShortWrite}; p=p[n:] }; return nil }\n\nfunc readDatagram(r io.Reader) ([]byte,error) {
 	var header [2]byte; if _,err:=io.ReadFull(r,header[:]); err!=nil {return nil,err}
 	n:=int(binary.BigEndian.Uint16(header[:])); if n==0 || n>maxDatagram {return nil,fmt.Errorf("invalid framed UDP length %d",n)}
 	p:=make([]byte,n); _,err:=io.ReadFull(r,p); return p,err
@@ -142,7 +142,7 @@ func readHandshake(r *bufio.Reader) ([]byte,string,error) {
 	_,n,err=decodeVarInt(payload[offset:]); if err!=nil{return nil,"",err}; offset+=n
 	hostLength,n,err:=decodeVarInt(payload[offset:]); if err!=nil{return nil,"",err}; offset+=n
 	if hostLength<1 || hostLength>255 || offset+hostLength>len(payload){return nil,"",fmt.Errorf("invalid handshake hostname")}
-	return append(prefix,payload...),normalizeHost(string(payload[offset:offset+hostLength])),nil
+	host:=normalizeHost(string(payload[offset:offset+hostLength])); if !validHostname(host) { return nil,"",fmt.Errorf("invalid handshake hostname") }; return append(prefix,payload...),host,nil
 }
 func readVarInt(r *bufio.Reader)(int,[]byte,error) {
 	var value int; var raw []byte
@@ -158,4 +158,13 @@ func readControlLine(conn net.Conn,limit int)(string,error) {
 	buf:=make([]byte,0,64); one:=[]byte{0}
 	for len(buf)<limit {if _,err:=io.ReadFull(conn,one);err!=nil{return "",err}; if one[0]=='\n'{return string(buf),nil}; if one[0]!='\r'{buf=append(buf,one[0])}}
 	return "",fmt.Errorf("control line exceeds %d bytes",limit)
+}
+
+func validHostname(host string) bool {
+	if len(host)<1 || len(host)>253 { return false }
+	for _,label:=range strings.Split(host,".") {
+		if len(label)<1 || len(label)>63 || label[0]=='-' || label[len(label)-1]=='-' { return false }
+		for _,c:=range label { if !(c>='a' && c<='z') && !(c>='0' && c<='9') && c!='-' { return false } }
+	}
+	return true
 }
