@@ -77,3 +77,17 @@ func TestSelectForcedRegionUsesRequestedEndpoint(t *testing.T) {
 		t.Fatalf("selected %q, want in-hyd", got.ID)
 	}
 }
+
+func TestRankReturnsAllReachableInLatencyOrder(t *testing.T) {
+ fast,err:=net.Listen("tcp","127.0.0.1:0"); if err!=nil { t.Fatal(err) }; defer fast.Close()
+ slow,err:=net.Listen("tcp","127.0.0.1:0"); if err!=nil { t.Fatal(err) }; defer slow.Close()
+ // Both loopback endpoints are reachable. Their measured times may tie,
+ // so priority provides a deterministic tie-breaker.
+ got,err:=Rank("auto",[]Region{
+  {ID:"in-hyd",Endpoint:slow.Addr().String(),Priority:2},
+  {ID:"in-mum",Endpoint:fast.Addr().String(),Priority:1},
+ },time.Second)
+ if err!=nil { t.Fatal(err) }
+ if len(got)!=2 { t.Fatalf("got %d ranked endpoints, want 2",len(got)) }
+ if got[0].Latency>got[1].Latency { t.Fatalf("regions are not latency sorted: %+v",got) }
+}
